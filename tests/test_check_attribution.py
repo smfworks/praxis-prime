@@ -64,6 +64,10 @@ class AttributionCheck(unittest.TestCase):
     def write(cls, path, text):
         full = os.path.join(cls.repo, path)
         os.makedirs(os.path.dirname(full), exist_ok=True)
+        if isinstance(text, bytes):
+            with open(full, "wb") as fh:
+                fh.write(text)
+            return
         with open(full, "w", encoding="utf-8", newline="") as fh:
             fh.write(text)
 
@@ -135,13 +139,30 @@ class AttributionCheck(unittest.TestCase):
                                   labels=["credits-edit-ok"])
         self.assertEqual(code, 0); self.assertIn("allowed by the 'credits-edit-ok' label", out)
 
-    def test_warn_foreign_copyright(self):
-        code, out = self.scenario("warn-foreign", body("none"), [("src/acme.py", "/* Copyright 2019-2021 Acme Corp. All rights reserved. */\n")])
-        self.assertEqual(code, 0); self.assertIn("'Acme Corp'", out)
+    def test_fail_sources_none_with_copied_copyright(self):
+        code, out = self.scenario("fail-none-copied", body("none"), [("src/acme.py", "/* Copyright 2019-2021 Acme Corp. All rights reserved. */\n")])
+        self.assertEqual(code, 1)
+        self.assertIn("'Acme Corp'", out)
+        self.assertIn('Sources says "none"', out)
 
-    def test_warn_spdx_only(self):
-        code, out = self.scenario("warn-spdx", body("none"), [("src/lib.js", "// SPDX-License-Identifier: Apache-2.0\n")])
-        self.assertEqual(code, 0); self.assertIn("SPDX-License-Identifier 'Apache-2.0'", out)
+    def test_fail_sources_none_with_copied_spdx(self):
+        code, out = self.scenario("fail-none-spdx", body("none"), [("src/lib.js", "// SPDX-License-Identifier: Apache-2.0\n")])
+        self.assertEqual(code, 1)
+        self.assertIn("SPDX-License-Identifier 'Apache-2.0'", out)
+        self.assertIn('Sources says "none"', out)
+        self.assertNotIn("copyleft", out)
+
+    def test_warn_foreign_header_when_sources_lists_it(self):
+        # Not path-credited, so the header is still a warning. Sources is not "none",
+        # and CREDITS.md did change, so the copied-file error does not fire.
+        code, out = self.scenario(
+            "warn-foreign-listed",
+            body("Acme Corp, https://example.com/acme, Apache-2.0, widget"),
+            [self.credits_plus(), ("src/acme.py", "/* Copyright 2019-2021 Acme Corp. All rights reserved. */\n")])
+        self.assertEqual(code, 0)
+        self.assertIn("'Acme Corp'", out)
+        self.assertIn("WARNING", out)
+        self.assertNotIn("ERROR", out)
 
     def test_warn_sources_url_mismatch(self):
         code, out = self.scenario("warn-mismatch",
@@ -234,16 +255,75 @@ class AttributionCheck(unittest.TestCase):
                                    ("tests/test_check_attribution.py", tests)])
         self.assertEqual(code, 0); self.assertNotIn("is a new file", out)
 
-    def test_warn_header_styles_still_detected(self):
+    def test_fail_sources_none_header_styles(self):
+        cases = [("src/a.py", '"""Copyright (c) 2021 Gamma Co\n"""\n', "'Gamma Co'"),
+                 ("src/b.html", "<!-- Copyright 2020 Delta Ltd -->\n", "'Delta Ltd'"),
+                 ("src/c.sql", "-- SPDX-FileCopyrightText: 2022 Epsilon Inc\n", "'Epsilon Inc'"),
+                 ("src/d.c", " * Copyright \u00a9 2018 Zeta GmbH\n", "'Zeta GmbH'")]
+        code, out = self.scenario("fail-none-header-styles", body("none"), [(p, t) for p, t, _ in cases])
+        self.assertEqual(code, 1)
+        for _, _, expected in cases:
+            self.assertIn(expected, out)
+
+    def test_warn_header_styles_when_sources_lists_reuse(self):
         cases = [("src/a.py", '"""Copyright (c) 2021 Gamma Co\n"""\n', "'Gamma Co'"),
                  ("src/b.html", "<!-- Copyright 2020 Delta Ltd -->\n", "'Delta Ltd'"),
                  ("src/c.sql", "-- SPDX-FileCopyrightText: 2022 Epsilon Inc\n", "'Epsilon Inc'"),
                  ("src/d.c", " * Copyright \u00a9 2018 Zeta GmbH\n", "'Zeta GmbH'"),
-                 ("src/e.ts", "/*\n * SPDX-License-Identifier: MPL-2.0\n */\n", "'MPL-2.0'")]
-        code, out = self.scenario("warn-header-styles", body("none"), [(p, t) for p, t, _ in cases])
+                 ("src/spdx.js", "// SPDX-License-Identifier: Apache-2.0\n", "'Apache-2.0'")]
+        line = ("| Other (@other), other | https://example.com/headers | MIT | note | "
+                "`docs/note.md` | unknown |\n")
+        code, out = self.scenario(
+            "warn-header-styles",
+            body("Other (@other), https://example.com/headers, MIT, note"),
+            [self.credits_plus(line), *[(p, t) for p, t, _ in cases]])
         self.assertEqual(code, 0)
         for _, _, expected in cases:
             self.assertIn(expected, out)
+
+    def test_fail_sources_none_vendored_paths(self):
+        added = [
+            ("packs/regulated/extra/knowledge.md", "# notes\n"),
+            ("packages/prime-core/praxis_prime/ui_themes/example/assets/fonts/Extra.woff2", b"\0woff2"),
+            ("packs/regulated/extra/LICENSE", "MIT\n"),
+        ]
+        code, out = self.scenario("fail-none-vendored", body("none"), added)
+        self.assertEqual(code, 1)
+        for path, _ in added:
+            self.assertIn(path, out)
+        self.assertIn('Sources says "none"', out)
+
+    def test_pass_vendored_when_sources_and_credits_name_it(self):
+        path = "packs/regulated/extra/knowledge.md"
+        line = ("| Pack (@pack), pack | https://github.com/example/pack | MIT | data | "
+                f"`{path}` | unknown |\n")
+        code, out = self.scenario(
+            "pass-vendored-credited",
+            body("Pack (@pack), https://github.com/example/pack, MIT, data"),
+            [self.credits_plus(line), (path, "# notes\n")])
+        self.assertEqual(code, 0)
+        self.assertNotIn("ERROR", out)
+
+    def test_fail_copyleft_spdx_even_when_credited(self):
+        cases = [
+            ("src/gpl.py", "// SPDX-License-Identifier: GPL-3.0-only\n", "GPL-3.0-only"),
+            ("src/lgpl.py", "// SPDX-License-Identifier: LGPL-2.1-or-later\n", "LGPL-2.1-or-later"),
+            ("src/agpl.c", "/* SPDX-License-Identifier: AGPL-3.0-only */\n", "AGPL-3.0-only"),
+            ("src/mpl.ts", "// SPDX-License-Identifier: MPL-2.0\n", "MPL-2.0"),
+            ("src/cc.py", "# SPDX-License-Identifier: CC-BY-SA-4.0\n", "CC-BY-SA-4.0"),
+            ("src/dual.py", "// SPDX-License-Identifier: MIT OR GPL-2.0-only\n", "MIT OR GPL-2.0-only"),
+        ]
+        credit_lines = "".join(
+            f"| Upstream (@up), lib | https://example.com/copyleft | {lic} | file | `{path}` | unknown |\n"
+            for path, _, lic in cases)
+        code, out = self.scenario(
+            "fail-copyleft",
+            body("Upstream (@up), https://example.com/copyleft, see licenses"),
+            [self.credits_plus(credit_lines), *[(path, text) for path, text, _ in cases]])
+        self.assertEqual(code, 1)
+        self.assertIn("copyleft", out)
+        for _, _, lic in cases:
+            self.assertIn(lic, out)
 
 
 class WorkflowCommandEscapingTests(unittest.TestCase):

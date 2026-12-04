@@ -7,10 +7,14 @@ payload ($GITHUB_EVENT_PATH), never from the API, and diffs the PR with git.
 Fails when:
   * the PR body has no "Sources" section, or it is empty;
   * Sources lists something other than "none" but CREDITS.md was not changed;
+  * Sources says "none" but an added file is copied (foreign copyright or SPDX
+    header) or vendored (under packs/regulated/ or a ui_themes font asset);
+  * an added file declares a copyleft SPDX license (GPL, LGPL, AGPL, MPL, CC-BY-SA);
   * a LICENSE / NOTICE / COPYING file is deleted, renamed away or emptied unless the PR has license-removal-ok;
   * non-example lines are removed from CREDITS.md and the PR lacks the label credits-edit-ok.
 Warns (does not fail) when:
-  * an added file starts a line with a copyright or SPDX header that CREDITS.md doesn't cover;
+  * an added file starts a line with a copyright or SPDX header that CREDITS.md doesn't cover
+    and Sources lists the reuse (a copyleft SPDX id is an error instead);
   * a link listed in Sources doesn't appear in CREDITS.md;
   * a LICENSE / NOTICE / COPYING file is removed with the license-removal-ok label.
 
@@ -44,6 +48,12 @@ COPYRIGHT_RE = re.compile(HEADER_PREFIX + r"copyright\b\s*(?:\(c\)|©)?\s*(.+)",
 SPDX_LICENSE_RE = re.compile(HEADER_PREFIX + r"SPDX-License-Identifier:\s*([A-Za-z0-9.+\-() ]+)")
 HEADER_LINES = 40          # how far into a new file we look for headers
 MAX_READ = 256 * 1024      # bytes read per file
+# GPL/LGPL/AGPL/MPL/CC-BY-SA, including version suffixes such as -3.0-only.
+COPYLEFT_ID_RE = re.compile(
+    r"\b(?:AGPL|LGPL|GPL|MPL|CC-BY-SA)(?:-[\d.]+)*(?:-(?:only|or-later))?\b",
+    re.IGNORECASE,
+)
+VENDORED_PREFIXES = ("packs/regulated/",)
 
 
 class Report:
@@ -165,6 +175,29 @@ def path_is_credited(path: str, credits_text: str, paths: list[str]) -> bool:
     return path in credits_text or any(path == p or path.startswith(p.rstrip("/") + "/") for p in paths)
 
 
+def is_vendored_path(path: str) -> bool:
+    """True for trees this repo treats as upstream data, not first-party code."""
+    norm = path.replace("\\", "/").lstrip("./")
+    if norm.startswith(VENDORED_PREFIXES):
+        return True
+    parts = norm.split("/")
+    return "ui_themes" in parts and "assets" in parts and "fonts" in parts
+
+
+def is_copyleft(license_id: str) -> bool:
+    return bool(COPYLEFT_ID_RE.search(license_id))
+
+
+def _copied_detail(path: str, non_own: list[str], licenses: list[str], vendored: bool) -> str:
+    if non_own:
+        return f"{path} is a new file with a copyright header for '{non_own[0]}'"
+    if licenses:
+        return f"{path} is a new file with SPDX-License-Identifier '{licenses[0]}'"
+    if vendored:
+        return f"{path} is a new vendored file"
+    return path
+
+
 # ---------------------------------------------------------------- main checks
 def run(event: dict, repo: str, credits_file: str, own_holders: list[str], own_spdx: list[str],
         base_override: str | None = None, head_override: str | None = None) -> Report:
@@ -252,25 +285,49 @@ def run(event: dict, repo: str, credits_file: str, own_holders: list[str], own_s
                 rep.error(f"{n} line(s) removed or changed in {credits_file}. Existing credits should stay. "
                           f"If this is intentional, a maintainer can add the '{OVERRIDE_LABEL}' label.")
 
-    # 5. Warn on foreign copyright / SPDX headers in added files
+    # 5. Copied or vendored additions, and copyleft SPDX licenses.
+    # Sources: "none" must not accompany a copied or vendored add. Copyleft is an
+    # error even when Sources names it. Other foreign headers stay warnings when
+    # Sources lists the reuse and the path is not already in CREDITS.md.
     own = [h.lower() for h in own_holders if h]
     own_ids = {s.lower() for s in own_spdx if s}
     cpaths = credited_paths(credits_text)
+    sources_claim_none = bool(src_lines) and is_none(src_lines)
     for status, path, _ in files:
-        if status not in "AC" or path == credits_file or is_license_file(path):
+        if status not in "AC" or path == credits_file:
             continue
+        vendored = is_vendored_path(path)
         data = file_at(repo, head, path)
         if not data or is_binary(data):
+            if sources_claim_none and vendored:
+                rep.error(f"{path} is a new vendored file, but Sources says \"none\". "
+                          f"List what was reused, or do not add the file.")
+            continue
+        holders, licenses = find_headers(data.decode("utf-8", "replace"))
+        copyleft = [lic for lic in licenses if is_copyleft(lic)]
+        if copyleft:
+            rep.error(f"{path} adds a copyleft SPDX license ({copyleft[0]}). "
+                      f"GPL, LGPL, AGPL, MPL, and CC-BY-SA stay out of this repo.")
+        if is_license_file(path):
+            if sources_claim_none and vendored and not copyleft:
+                rep.error(f"{path} is a new vendored file, but Sources says \"none\". "
+                          f"List what was reused, or do not add the file.")
+            continue
+        non_own = [h for h in holders if not any(o in h.lower() for o in own)]
+        unmatched_spdx = bool(licenses) and not holders and not any(
+            lic.lower() in own_ids for lic in licenses)
+        copied = bool(non_own) or unmatched_spdx
+        if sources_claim_none and (copied or vendored):
+            rep.error(f"{_copied_detail(path, non_own, licenses, vendored)}, but Sources says \"none\". "
+                      f"List what was reused, or do not add copied or vendored files.")
             continue
         if path_is_credited(path, credits_text, cpaths):
             continue
-        holders, licenses = find_headers(data.decode("utf-8", "replace"))
-        foreign = [h for h in holders
-                   if not any(o in h.lower() for o in own) and h.lower() not in credits_lower]
+        foreign = [h for h in non_own if h.lower() not in credits_lower]
         if foreign:
             rep.warn(f"{path} is a new file with a copyright header for '{foreign[0]}', "
                      f"which isn't in {credits_file}. If it came from elsewhere, please credit it.", path)
-        elif licenses and not holders and not any(l.lower() in own_ids for l in licenses):
+        elif unmatched_spdx:
             rep.warn(f"{path} is a new file with SPDX-License-Identifier '{licenses[0]}' and isn't listed "
                      f"in {credits_file}. If it came from another project, please credit it.", path)
     return rep
