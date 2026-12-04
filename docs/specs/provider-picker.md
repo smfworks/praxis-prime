@@ -1,5 +1,7 @@
 # Praxis Prime: provider picker and "Sign in with Grok" (spec)
 
+> Status: landed. The registry, picker, and Back/Skip work merged as #91 (2026-10-07); later sign-in changes are on main. This file is the spec, not an in-progress branch.
+
 | | |
 |---|---|
 | Status | Approved by owner. PR1 (registry, picker, Back/Skip) in progress on feat/provider-picker. |

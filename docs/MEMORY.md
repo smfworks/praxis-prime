@@ -2,6 +2,8 @@
 
 Tier 1 is the session transcript already stored in `prime.db`. This milestone adds three more tiers in the same file. There is no separate vector database.
 
+> Status: the tiers in this file are what the code stores. ARCHITECTURE §10 numbers them differently; that difference is recorded here and is not a bug to fix by rewriting the code.
+
 ARCHITECTURE §10 numbers these differently: episodic as tier 2, semantic facts (including a profile) as tier 3, and procedural skills as tier 4. Skills stay files (ARCHITECTURE §9). The numbers below are the ones this milestone stores and prints.
 
 | Tier | Kind | What is stored | How it is used |

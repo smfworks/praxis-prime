@@ -1,5 +1,7 @@
 # Gaps from OpenClaw and Hermes Agent
 
+> Status: plan input from 2026-10-01. Parts of this file are in the tree (including M1c); do not treat "nothing is built yet" as current.
+
 **Status:** owner-approved plan input (2026-10-01). Nothing in this file is built yet. Milestone labels are the ones in Peyton's review, mapped onto [Blueprint Addendum A §8](blueprint-addendum-2026-09.md#8-re-ordered-roadmap-pr-sized-milestones). Sizes below are the review's own words (small, medium, large), not new week estimates.
 
 Reviewed commits: OpenClaw `openclaw/openclaw` `0b7d21f`, Hermes Agent `NousResearch/hermes-agent` `5bba024`, Praxis Prime main `ab66507`. The review read the docs, READMEs, and selected code paths. It did not audit either codebase line by line. The marketplace-malware and exposed-instance figures come from security-firm reports and were not re-checked that day.
