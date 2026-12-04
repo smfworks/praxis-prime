@@ -1,5 +1,7 @@
 # Patterns borrowed from OpenDots
 
+> Status: plan input from 2026-10-01. M1a is merged and some rows below are landed; do not treat "nothing is built yet" as current.
+
 **Status:** owner-approved plan input (2026-10-01). Nothing in this file is built yet. Effort figures are estimates **[E]**: one experienced engineer with AI assistance, the same basis as [Blueprint Addendum A §8](blueprint-addendum-2026-09.md#8-re-ordered-roadmap-pr-sized-milestones). Peyton's independent review of the same day is folded in as [Frontend decision](#frontend-decision) and [Per-person agents](#per-person-agents).
 
 ## Credit and licence

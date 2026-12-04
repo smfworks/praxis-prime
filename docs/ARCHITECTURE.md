@@ -1,5 +1,7 @@
 # Praxis Prime — Architecture Blueprint for a Local-First, Governed, Ambient AI Agent
 
+> Status: design record (2026-09-29). The package exists; current behavior is the code, README, and CHANGELOG, not the "no code exists yet" line below.
+
 > **Praxis Prime** is the flagship evolution of **SMF Praxis** (`smfworks/smf-praxis`). It keeps Praxis's governance core — "autonomy for preparation, approval for consequence", the risk broker, data policy, vertical packs and jurisdiction profiles — and grows it into a full local-first agent platform with coding, channels, swarm, a self-hosted Decision Engine and an ambient "Jarvis" layer.
 >
 > **Names used throughout:** repo `smfworks/praxis-prime` (proposed); CLI **`praxis-prime`** with short alias **`pprime`**; daemon `praxis-primed`; Python distribution `praxis-prime`, import package `praxis_prime`; paths `~/.config/praxis-prime/` etc. `prime` alone is **not** used as the CLI because it collides with Prime Intellect's `prime` CLI on PyPI (§33).
