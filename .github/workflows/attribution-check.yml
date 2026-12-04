@@ -50,9 +50,17 @@ jobs:
           OWN_SPDX_IDS: "MIT"
           CREDITS_FILE: "CREDITS.md"
         run: |
-          script="trusted/scripts/check_attribution.py"
-          if [ ! -f "$script" ]; then
+          trusted="trusted/scripts/check_attribution.py"
+          head="pr/scripts/check_attribution.py"
+          if [ ! -f "$trusted" ]; then
             echo "::warning::No checker on the base branch yet (first install?). Using the PR's copy."
-            script="pr/scripts/check_attribution.py"
+            python3 "$head" --repo pr
+          else
+            # The base copy cannot be edited by the PR, so a PR cannot weaken
+            # checks that already landed. Also run the PR's copy when it differs,
+            # so a stricter check fails in the same PR that adds it.
+            python3 "$trusted" --repo pr
+            if ! cmp -s "$trusted" "$head"; then
+              python3 "$head" --repo pr
+            fi
           fi
-          python3 "$script" --repo pr
