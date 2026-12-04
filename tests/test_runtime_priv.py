@@ -56,14 +56,14 @@ def test_read_token_rejects_other_owner(tmp_path: Path, monkeypatch: pytest.Monk
     _write_token(path, 0o600)
     real_fstat = os.fstat
 
-    def other_owner(descriptor: int) -> object:
+    def other_owner(descriptor: int) -> os.stat_result:
         info = real_fstat(descriptor)
-
-        class _Stat:
-            st_mode = info.st_mode
-            st_uid = info.st_uid ^ 1
-
-        return _Stat()
+        # pytest capture calls os.fstat(fd).st_size while this patch is still
+        # active. CI runs pytest -s, which skips capture, so a stub with only
+        # st_mode and st_uid passes there and fails a normal pytest run.
+        values = list(info)
+        values[4] = info.st_uid ^ 1  # st_uid
+        return os.stat_result(values)
 
     monkeypatch.setattr(os, "fstat", other_owner)
     with pytest.raises(TokenUnreadable) as caught:
