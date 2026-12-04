@@ -13,17 +13,6 @@
 
 <!-- ARCHITECTURE sections this touches, if any. Link the heading. -->
 
-## Test plan
+## Safety
 
-- [ ] `ruff check .`
-- [ ] `pytest`
-- [ ] `praxis-prime --version` and `pprime --version`
-- [ ] `praxis-prime doctor`
-- [ ] `praxis-prime config` leaves every compliance dial off
-
-## Safety and attribution
-
-- [ ] Compliance dials still default to off
-- [ ] No secrets, tokens, or private data
-- [ ] No private Praxis pack code copied
-- [ ] Any copied upstream file is listed in THIRD_PARTY.md with its license, commit, and notices
+Dials, the loopback bind, secrets, and pack code are covered by the required checks. Copied or adapted work belongs in the Sources section above and in `CREDITS.md`.
