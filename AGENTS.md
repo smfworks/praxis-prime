@@ -4,9 +4,8 @@ This file is for agents (and people) changing Praxis Prime. The architecture blu
 
 ## Read first
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) is the source of truth for layout, package names, ports, XDG paths, and the stack.
-- [docs/CAPABILITY-MATRIX.md](docs/CAPABILITY-MATRIX.md) says what is reused, adapted, or new.
-- [docs/SOURCE-NOTES.md](docs/SOURCE-NOTES.md) has licenses, pinned commits, and the list of things that are not verified.
+- Names, ports, XDG paths, and layout: [ARCHITECTURE §24](docs/ARCHITECTURE.md#24-monorepo-layout) and [§25](docs/ARCHITECTURE.md#25-configuration--paths). Stack: [§23](docs/ARCHITECTURE.md#23-tech-stack). Read another blueprint section only when the task names it.
+- Licenses, pinned commits, and rows that are not verified: [SOURCE-NOTES §9](docs/SOURCE-NOTES.md#9-runtime-dependency-licenses-checked-2026-09-29-via-raw-license-files), [§10](docs/SOURCE-NOTES.md#10-consolidated-list-of-unverified-items), and [§11](docs/SOURCE-NOTES.md#11-north-carolina-pack--sources-checked-2026-09-29-et).
 - [CREDITS.md](CREDITS.md) is the credit log. The `attribution` check reads it. [THIRD_PARTY.md](THIRD_PARTY.md) keeps license and notice detail. Update both in the same change that copies upstream code.
 
 A stub's docstring names the blueprint section and does not pretend the feature works. Point a new stub at that section with a `TODO: ARCHITECTURE §N` line. Stack: ARCHITECTURE §23. Layout: ARCHITECTURE §24.
